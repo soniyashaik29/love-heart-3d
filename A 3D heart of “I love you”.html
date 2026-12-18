@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A 3D heart of “I love you”</title>
+<meta name="claude:search" content="An interactive 3D heart formed only from the words “I love you” in around 50 real languages, all in shades of pink. Drag to spin it, tap a word to see its language. It slowly rotates and beats like a heart on a deep rose background.">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<style>
+:root { color-scheme: dark; --bg: #2a0a1c; --ink: #ffc2dc; --muted: #d98cb0; box-sizing: border-box; padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px); }
+html { scroll-padding-top: env(safe-area-inset-top, 0px); height: 100%; }
+html, body { margin: 0; height: 100%; }
+body { background: radial-gradient(ellipse at 50% 40%, #5a1238 0%, var(--bg) 72%); color: var(--ink); font-family: system-ui, "Noto Sans", sans-serif; overflow: hidden; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+canvas:active { cursor: grabbing; }
+.top { position: fixed; top: calc(env(safe-area-inset-top, 0px) + 16px); left: 0; right: 0; text-align: center; pointer-events: none; padding: 0 14px; }
+h1 { font-family: "Fraunces", Georgia, serif; font-weight: 600; font-size: clamp(1.4rem, 4.5vw, 2.3rem); margin: 0 0 4px; }
+.top p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+#cap { position: fixed; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); left: 0; right: 0; text-align: center; min-height: 3em; padding: 0 14px; pointer-events: none; }
+#cap b { font-family: "Fraunces", Georgia, serif; font-size: 1.4rem; font-weight: 600; display: block; }
+#cap span { color: var(--muted); }
+.zoom { position: fixed; right: 14px; bottom: calc(env(safe-area-inset-bottom, 0px) + 22px); display: flex; flex-direction: column; gap: 8px; }
+.zoom button { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid #ff80b3; background: rgba(42,10,28,.7); color: #ffb3d1; font-size: 1.5rem; line-height: 1; cursor: pointer; }
+.zoom button:focus-visible { outline: 2px solid #ffd6e7; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="A 3D heart formed only from the words I love you in many languages"></canvas>
+<div class="top"><h1>I love you</h1><p id="sub"></p></div>
+<div id="cap"><span>Drag to spin, scroll or pinch to zoom, tap a word for its language.</span></div>
+<div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const W = [
+["I love you","English"],["Te quiero","Spanish"],["Je t’aime","French"],["Ich liebe dich","German"],["Ti amo","Italian"],["Eu te amo","Portuguese"],
+["నిన్ను ప్రేమిస్తున్నాను","Telugu"],["मैं तुमसे प्यार करता हूँ","Hindi"],["நான் உன்னை காதலிக்கிறேன்","Tamil"],["愛してる","Japanese"],["사랑해","Korean"],["我爱你","Chinese"],
+["أحبك","Arabic"],["Я тебя люблю","Russian"],["Σ’ αγαπώ","Greek"],["Seni seviyorum","Turkish"],["Nakupenda","Swahili"],["Ik hou van jou","Dutch"],
+["Jag älskar dig","Swedish"],["Kocham cię","Polish"],["אני אוהב אותך","Hebrew"],["ฉันรักเธอ","Thai"],["Anh yêu em","Vietnamese"],["Aku cinta kamu","Indonesian"],
+["Mahal kita","Filipino"],["আমি তোমাকে ভালোবাসি","Bengali"],["میں تم سے پیار کرتا ہوں","Urdu"],["ਮੈਂ ਤੈਨੂੰ ਪਿਆਰ ਕਰਦਾ ਹਾਂ","Punjabi"],
+["मी तुझ्यावर प्रेम करतो","Marathi"],["ഞാൻ നിന്നെ സ്നേഹിക്കുന്നു","Malayalam"],["ನಾನು ನಿನ್ನನ್ನು ಪ್ರೀತಿಸುತ್ತೇನೆ","Kannada"],["دوستت دارم","Persian"],
+["Aloha au iā ʻoe","Hawaiian"],["Tá grá agam duit","Irish"],["Rwy’n dy garu di","Welsh"],["Rakastan sinua","Finnish"],["Miluji tě","Czech"],["Szeretlek","Hungarian"],
+["Te iubesc","Romanian"],["Я тебе кохаю","Ukrainian"],["Ngiyakuthanda","Zulu"],["Aroha ahau ki a koe","Māori"],["Te amo","Latin"],["Mi amas vin","Esperanto"],
+["Jeg elsker deg","Norwegian"],["Ég elska þig","Icelandic"],["Ljubim te","Serbian"],["Mina armastan sind","Estonian"],["Aš tave myliu","Lithuanian"],
+["Ek is lief vir jou","Afrikaans"],["Të dua","Albanian"],["እወድሃለሁ","Amharic"],["Ես քեզ սիրում եմ","Armenian"],["Səni sevirəm","Azerbaijani"],["Maite zaitut","Basque"],
+["Я цябе кахаю","Belarusian"],["Volim te","Croatian"],["Обичам те","Bulgarian"],["ချစ်တယ်","Burmese"],["T’estimo","Catalan"],["Jeg elsker dig","Danish"],["მიყვარხარ","Georgian"],
+["હું તને પ્રેમ કરું છું","Gujarati"],["Mwen renmen w","Haitian Creole"],["Ina son ka","Hausa"],["M hụrụ gị n’anya","Igbo"],["Mo nífẹ̀ẹ́ rẹ","Yoruba"],["Мен сені сүйемін","Kazakh"],
+["ខ្ញុំស្រលាញ់អ្នក","Khmer"],["ຂ້ອຍຮັກເຈົ້າ","Lao"],["Es tevi mīlu","Latvian"],["Те сакам","Macedonian"],["Saya cinta padamu","Malay"],["Inħobbok","Maltese"],["Би чамд хайртай","Mongolian"],
+["म तिमीलाई माया गर्छु","Nepali"],["ମୁଁ ତୁମକୁ ଭଲ ପାଏ","Odia"],["زه تا سره مینه کوم","Pashto"],["Tha gaol agam ort","Scottish Gaelic"],["මම ඔබට ආදරෙයි","Sinhala"],["Ľúbim ťa","Slovak"],
+["Waan ku jeclahay","Somali"],["Seni sevaman","Uzbek"],["Ndiyakuthanda","Xhosa"],["Gihigugma tika","Cebuano"],["মই তোমাক ভাল পাওঁ","Assamese"],["Ech hunn dech gär","Luxembourgish"],
+["Ik hâld fan dy","Frisian"],["Da garout a ran","Breton"],["Eg elski teg","Faroese"],["איך האב דיך ליב","Yiddish"],["Tiako ianao","Malagasy"],["Ou te alofa ia te oe","Samoan"],
+["Ez te hez dikim","Kurdish"],["Ndagukunda","Kinyarwanda"],["Ndinokuda","Shona"],["Kea u rata","Sesotho"],["Ndimakukonda","Chichewa"],["Munayki","Quechua"],["Rohayhu","Guaraní"],
+["Kuv hlub koj","Hmong"],["我愛你","Cantonese"],["Ljubim te","Slovenian"],["Man turo dūst medoram","Tajik"]
+];
+const N = innerWidth < 600 ? 1100 : 1900, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// implicit 3D heart (z is up): inside when f <= 0
+const f = (x, y, z) => Math.pow(x*x + 2.25*y*y + z*z - 1, 3) - x*x*z*z*z - 0.1125*y*y*z*z*z;
+function shellPoint() {
+  for (;;) {
+    const x = (Math.random()-0.5)*2.6, y = (Math.random()-0.5)*1.6, z = (Math.random()-0.5)*2.6;
+    const v = f(x, y, z);
+    if (v <= 0 && v > -0.035) return [x, y, z];
+  }
+}
+
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 50);
+camera.position.set(0, 0, 4.6);
+const group = new THREE.Group();
+const tilt = new THREE.Group(); // rotates z-up heart to y-up world
+tilt.rotation.x = -Math.PI / 2; tilt.position.y = -0.1;
+group.add(tilt); scene.add(group);
+
+// words only: dense word sprites across the heart's surface, no other shape
+const sprites = [], shades = ['#ffd6e7', '#ffb3d1', '#ff80b3', '#ff4d94'], cache = {}, grid = new Map();
+const texs = {};
+function mat(i, s) {
+  const k = i + '-' + s;
+  if (cache[k]) return cache[k];
+  if (!texs[i]) {
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = 128;
+    const g = cv.getContext('2d');
+    g.font = '600 84px system-ui, "Noto Sans", sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillStyle = '#fff'; g.fillText(W[i][0], 512, 64, 1000);
+    const t = new THREE.CanvasTexture(cv); t.anisotropy = 8; texs[i] = t;
+  }
+  return cache[k] = new THREE.SpriteMaterial({ map: texs[i], color: shades[s], alphaTest: 0.4 });
+}
+const D = 0.085;
+let count = 0, guard = 0;
+while (count < N && guard++ < 60000) {
+  const p = shellPoint();
+  const cx = Math.floor(p[0]/D), cy = Math.floor(p[1]/D), cz = Math.floor(p[2]/D);
+  let ok = true;
+  for (let a = -1; a <= 1 && ok; a++) for (let b = -1; b <= 1 && ok; b++) for (let c = -1; c <= 1 && ok; c++) {
+    const list = grid.get((cx+a) + ',' + (cy+b) + ',' + (cz+c));
+    if (list) for (const q of list) if ((q[0]-p[0])**2 + (q[1]-p[1])**2 + (q[2]-p[2])**2 < D*D) { ok = false; break; }
+  }
+  if (!ok) continue;
+  const key = cx + ',' + cy + ',' + cz;
+  if (!grid.has(key)) grid.set(key, []);
+  grid.get(key).push(p);
+  const i = count % W.length;
+  const sp = new THREE.Sprite(mat(i, Math.floor(Math.random() * 4)));
+  sp.position.set(p[0], p[1], p[2]);
+  sp.scale.set(0.3, 0.0375, 1);
+  sp.userData = W[i];
+  tilt.add(sp); sprites.push(sp); count++;
+}
+document.getElementById('sub').textContent = `${count.toLocaleString()} words in ${W.length} languages`;
+
+// interaction: drag to spin, wheel / pinch / buttons to zoom
+let dragging = false, moved = 0, lx = 0, ly = 0, vx = 0, rotY = 0, rotX = 0.15, zoom = 1, base = 4.6, pinch = 0;
+const ptrs = new Map();
+const setZoom = z => { zoom = Math.max(0.6, Math.min(base / 1.7, z)); camera.position.z = base / zoom; };
+canvas.addEventListener('pointerdown', e => { ptrs.set(e.pointerId, [e.clientX, e.clientY]); dragging = ptrs.size === 1; moved = 0; lx = e.clientX; ly = e.clientY; pinch = 0; canvas.setPointerCapture(e.pointerId); });
+canvas.addEventListener('pointermove', e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]);
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a[0]-b[0], a[1]-b[1]); if (pinch) setZoom(zoom * d / pinch); pinch = d; moved = 99; return; }
+  if (!dragging) return;
+  const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+  moved += Math.abs(dx) + Math.abs(dy); vx = dx * 0.006;
+  rotY += dx * 0.006; rotX = Math.max(-0.8, Math.min(0.8, rotX + dy * 0.004));
+});
+canvas.addEventListener('wheel', e => { e.preventDefault(); setZoom(zoom * Math.exp(-e.deltaY * 0.0015)); }, { passive: false });
+document.getElementById('zin').onclick = () => setZoom(zoom * 1.3);
+document.getElementById('zout').onclick = () => setZoom(zoom / 1.3);
+const ray = new THREE.Raycaster(), m = new THREE.Vector2();
+canvas.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); dragging = false; });
+canvas.addEventListener('pointerup', e => {
+  const tap = moved <= 6 && ptrs.size === 1;
+  ptrs.delete(e.pointerId); dragging = false; pinch = 0;
+  if (!tap) return;
+  const r = canvas.getBoundingClientRect();
+  m.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(m, camera);
+  const hit = ray.intersectObjects(sprites)[0];
+  if (hit) {
+    const cap = document.getElementById('cap'); cap.innerHTML = '';
+    const b = document.createElement('b'); b.textContent = hit.object.userData[1];
+    const s = document.createElement('span'); s.textContent = hit.object.userData[0];
+    cap.append(b, s);
+  }
+});
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  base = w / h < 0.8 ? 6.2 : 4.6; setZoom(zoom);
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+const clock = new THREE.Clock();
+(function loop() {
+  const t = clock.getElapsedTime();
+  if (!dragging) { vx *= 0.95; rotY += vx + (reduce ? 0.0015 : 0.004); }
+  group.rotation.y = rotY; group.rotation.x = rotX;
+  const beat = reduce ? 1 : 1 + 0.035 * Math.max(0, Math.sin(t * 4.2)) ** 6 + 0.02 * Math.max(0, Math.sin(t * 4.2 - 0.9)) ** 6;
+  group.scale.setScalar(beat);
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
